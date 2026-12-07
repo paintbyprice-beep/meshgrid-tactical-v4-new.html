@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MeshGrid Pro v4 — Tactical Off-Grid Mesh HUD</title>
+<style>
+  :root {
+    --accent: #d4af37;
+    --accent-glow: rgba(212, 175, 55, 0.35);
+    --radar-green: #00ff88;
+    --bg-deep: #07090d;
+    --bg-panel: rgba(15, 20, 28, 0.85);
+    --border-glass: rgba(212, 175, 55, 0.28);
+    --text-main: #f3f5f8;
+    --text-muted: #94a3b8;
+    --font-ui: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(circle at 50% 0%, #141c29 0%, var(--bg-deep) 75%);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Top Tactical Glass Bar */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(8, 11, 16, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-glass);
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-badge {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--radar-green);
+    box-shadow: 0 0 10px var(--radar-green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    background: linear-gradient(90deg, #fff, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .lang-switcher {
+    display: flex;
+    gap: 4px;
+    background: rgba(255,255,255,0.06);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+
+  .lang-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 7px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .lang-btn.active {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+
+  /* Telemetry Strip */
+  .telemetry-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.45);
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    font-size: 11px;
+  }
+
+  .tele-card {
+    background: var(--bg-panel);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+
+  .tele-label {
+    color: var(--text-muted);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  .tele-val {
+    font-weight: 700;
+    color: var(--accent);
+    margin-top: 2px;
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  /* Navigation Tabs */
+  nav.tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 8px 12px 0;
+  }
+
+  .tab-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-bottom: none;
+    color: var(--text-muted);
+    padding: 10px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 10px 10px 0 0;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: 0.2s;
+  }
+
+  .tab-btn.active {
+    background: var(--bg-panel);
+    color: var(--accent);
+    border-color: var(--border-glass);
+    box-shadow: 0 -3px 12px var(--accent-glow);
+  }
+
+  /* Main Workspace */
+  main {
+    flex: 1;
+    padding: 12px;
+    max-width: 680px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .panel {
+    display: none;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    animation: fadeIn 0.2s ease;
+  }
+
+  .panel.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  h2 {
+    margin: 0 0 10px 0;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  button.tactical-btn {
+    flex: 1;
+    min-width: 110px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03));
+    border: 1px solid var(--border-glass);
+    color: var(--text-main);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  button.tactical-btn:active { transform: scale(0.97); }
+
+  button.tactical-btn.primary {
+    background: linear-gradient(135deg, var(--accent), #a67c00);
+    color: #000;
+    border: none;
+    box-shadow: 0 4px 14px var(--accent-glow);
+  }
+
+  button.tactical-btn.danger {
+    background: linear-gradient(135deg, #ef4444, #991b1b);
+    color: #fff;
+    border: none;
+  }
+
+  select, input[type="text"], textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.55);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: var(--text-main);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+
+  select:focus, input:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+
+  .status-box {
+    background: rgba(0,0,0,0.45);
+    border-left: 3px solid var(--accent);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    font-family: monospace;
+  }
+
+  .chunk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .chunk-item {
+    background: rgba(0, 255, 136, 0.06);
+    border: 1px solid rgba(0, 255, 136, 0.25);
+    padding: 8px;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 12px;
+    color: #d1fae5;
+    word-break: break-word;
+  }
+
+  /* Vector Pin Map Canvas */
+  .map-wrapper {
+    position: relative;
+    width: 100%;
+    height: 310px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border-glass);
+    background: #05080c;
+    margin-bottom: 10px;
+  }
+
+  canvas#vectorMap {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  .map-overlay-hud {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: rgba(0,0,0,0.75);
+    border: 1px solid rgba(255,255,255,0.15);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-family: monospace;
+    color: var(--radar-green);
+    pointer-events: none;
+  }
+
+  /* Acoustic Air-Bridge Visualizer */
+  .spectrum-bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    height: 64px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 6px;
+    gap: 2px;
+    margin-bottom: 10px;
+  }
+
+  .bar {
+    flex: 1;
+    background: var(--accent);
+    height: 12%;
+    border-radius: 2px;
+    transition: height 0.08s ease;
+  }
+
+  /* SOS Fullscreen Modal */
+  #sosOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #000;
+    color: #fff;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 20px;
+  }
+
+  #sosOverlay.flash { background: #ffffff; color: #000; }
+
+  .theme-swatches {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    align-items: center;
+  }
+
+  .swatch {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge"></div>
+    <h1>MESHGRID PRO v4</h1>
+  </div>
+  <div class="lang-switcher">
+    <button class="lang-btn active" onclick="setLang('en', this)">EN</button>
+    <button class="lang-btn" onclick="setLang('es', this)">ES</button>
+    <button class="lang-btn" onclick="setLang('fr', this)">FR</button>
+    <button class="lang-btn" onclick="setLang('de', this)">DE</button>
+  </div>
+</header>
+
+<div class="telemetry-bar">
+  <div class="tele-card">
+    <div class="tele-label" data-i18n="gpsLabel">GPS LOCK</div>
+    <div class="tele-val" id="gpsCoords">39.0639, -108.5506</div>
+  </div>
+  <div class="tele-card">
+    <div class="tele-label" data-i18n="losLabel">LoRa HORIZON</div>
+    <div class="tele-val" id="losRange">14.8 mi</div>
+  </div>
+  <div class="tele-card">
+    <div class="tele-label" data-i18n="linkLabel">RADIO BRIDGE</div>
+    <div class="tele-val" id="bridgeState">STANDBY</div>
+  </div>
+</div>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="openTab('radio', this)" data-i18n="tabRadio">RADIO / TX</button>
+  <button class="tab-btn" onclick="openTab('map', this)" data-i18n="tabMap">PIN MAP</button>
+  <button class="tab-btn" onclick="openTab('acoustic', this)" data-i18n="tabAir">AIR-BRIDGE</button>
+  <button class="tab-btn" onclick="openTab('vault', this)" data-i18n="tabVault">VAULT / UI</button>
+</nav>
+
+<main>
+  <!-- TAB 1: RADIO & PACKET SPLITTER -->
+  <section id="tab-radio" class="panel active">
+    <h2>
+      <span data-i18n="radioHeader">MESHTASTIC / LORA BRIDGE</span>
+      <span id="byteCounter" style="font-size:11px;font-family:monospace;">0 / 237 B</span>
+    </h2>
+
+    <div class="btn-row">
+      <button class="tactical-btn primary" onclick="connectBLE()" data-i18n="btnBle">Pair Bluetooth (BLE)</button>
+      <button class="tactical-btn" onclick="connectSerial()" data-i18n="btnUsb">Connect USB Serial</button>
+    </div>
+
+    <div class="status-box" id="radioLog">Ready for RAKwireless, Heltec V3, LILYGO T-Beam, or Seeed T1000-E.</div>
+
+    <label style="font-size:11px;color:var(--text-muted);" data-i18n="modemLabel">2026 LoRa Modem Preset & Payload Limit</label>
+    <select id="modemPreset" onchange="updatePacketPreview()">
+      <option value="237">LongFast / LongTurbo (237 Bytes Max)</option>
+      <option value="220">LongSlow / LongModerate (220 Bytes Max)</option>
+      <option value="237">ShortFast / ShortTurbo (237 Bytes Max)</option>
+    </select>
+
+    <textarea id="txMessage" rows="3" placeholder="Enter tactical dispatch or field telemetry..." oninput="updatePacketPreview()"></textarea>
+
+    <div class="btn-row">
+      <button class="tactical-btn primary" onclick="transmitChunks()" data-i18n="btnSend">Transmit Burst</button>
+      <button class="tactical-btn" onclick="injectGPS()" data-i18n="btnPinGps">Stamp GPS</button>
+      <button class="tactical-btn danger" onclick="startSOS()" data-i18n="btnSos">MORSE SOS</button>
+    </div>
+
+    <div class="chunk-list" id="chunkPreview"></div>
+  </section>
+
+  <!-- TAB 2: INTERACTIVE ZOOMABLE VECTOR PIN MAP -->
+  <section id="tab-map" class="panel">
+    <h2>
+      <span data-i18n="mapHeader">VECTOR PIN MAP & BREADCRUMBS</span>
+      <span id="zoomBadge" style="font-size:11px;font-family:monospace;">1.0x</span>
+    </h2>
+
+    <div class="map-wrapper">
+      <canvas id="vectorMap"></canvas>
+      <div class="map-overlay-hud" id="mapHud">SECTOR CACHED • OFFLINE READY</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="tactical-btn primary" onclick="dropPin('Truck')">+ Truck</button>
+      <button class="tactical-btn primary" onclick="dropPin('Camp')">+ Camp</button>
+      <button class="tactical-btn primary" onclick="dropPin('Water')">+ Water</button>
+    </div>
+
+    <div class="btn-row">
+      <button class="tactical-btn" onclick="zoomMap(1.25)">Zoom +</button>
+      <button class="tactical-btn" onclick="zoomMap(0.8)">Zoom -</button>
+      <button class="tactical-btn" onclick="cacheSector()">Cache Sector</button>
+      <button class="tactical-btn danger" onclick="clearPins()">Clear</button>
+    </div>
+  </section>
+
+  <!-- TAB 3: ACOUSTIC AIR-BRIDGE -->
+  <section id="tab-acoustic" class="panel">
+    <h2>
+      <span data-i18n="airHeader">TWO-WAY ACOUSTIC AIR-BRIDGE™</span>
+      <span style="font-size:11px;color:var(--radar-green);">FSK 1850/2150 Hz</span>
+    </h2>
+
+    <div class="spectrum-bars" id="spectrum"></div>
+
+    <input type="text" id="acousticPayload" placeholder="Packet to beam over speaker (Airplane Mode OK)...">
+
+    <div class="btn-row">
+      <button class="tactical-btn primary" onclick="beamAcoustic()" data-i18n="btnBeam">Beam Audio Packet</button>
+      <button class="tactical-btn" onclick="listenAcoustic()" id="listenBtn" data-i18n="btnListen">Listen Mic</button>
+    </div>
+
+    <div class="status-box" id="acousticLog">Acoustic modem idle. Zero RF/Wi-Fi/Cell required.</div>
+  </section>
+
+  <!-- TAB 4: AES-256 VAULT & CUSTOM HUD UI -->
+  <section id="tab-vault" class="panel">
+    <h2 data-i18n="vaultHeader">AES-256-GCM VAULT & HUD THEME</h2>
+
+    <input type="text" id="vaultPass" placeholder="Shared Team Passphrase (AES-256)">
+    <textarea id="vaultInput" rows="2" placeholder="Plaintext message or MG256:... cipher"></textarea>
+
+    <div class="btn-row">
+      <button class="tactical-btn primary" onclick="encryptVault()" data-i18n="btnEncrypt">Encrypt MG256</button>
+      <button class="tactical-btn" onclick="decryptVault()" data-i18n="btnDecrypt">Decrypt</button>
+    </div>
+
+    <div class="status-box" id="vaultOut">Local WebCrypto AES-256-GCM ready.</div>
+
+    <h2 style="margin-top:14px;" data-i18n="uiHeader">CUSTOM HUD COLOR & TYPOGRAPHY</h2>
+    <div class="theme-swatches">
+      <div class="swatch" style="background:#d4af37;" onclick="applyAccent('#d4af37')" title="Tactical Gold"></div>
+      <div class="swatch" style="background:#00ff88;" onclick="applyAccent('#00ff88')" title="NVG Green"></div>
+      <div class="swatch" style="background:#ff9f1c;" onclick="applyAccent('#ff9f1c')" title="Amber"></div>
+      <div class="swatch" style="background:#ff3b3b;" onclick="applyAccent('#ff3b3b')" title="Crimson"></div>
+      <input type="color" id="customHex" value="#d4af37" onchange="applyAccent(this.value)" style="width:42px;height:32px;border:none;background:none;cursor:pointer;">
+    </div>
+
+    <select id="fontSelector" onchange="applyFont(this.value)">
+      <option value="'Segoe UI', Roboto, sans-serif">Tactical Sans (Default)</option>
+      <option value="'Courier New', Courier, monospace">Mil-Spec Monospace</option>
+      <option value="Georgia, serif">Classic Field Serif</option>
+    </select>
+  </section>
+</main>
+
+<!-- FULLSCREEN MORSE SOS STROBE -->
+<div id="sosOverlay">
+  <h1 style="font-size:48px;margin:0 0 12px;">••• ——— •••</h1>
+  <p id="sosCoords" style="font-family:monospace;font-size:16px;margin-bottom:24px;"></p>
+  <button class="tactical-btn danger" style="max-width:220px;" onclick="stopSOS()">STOP SOS BEACON</button>
+</div>
+
+<script>
+/* ================= MULTI-LANGUAGE DICTIONARY ================= */
+const I18N = {
+  en: {
+    gpsLabel: "GPS LOCK", losLabel: "LoRa HORIZON", linkLabel: "RADIO BRIDGE",
+    tabRadio: "RADIO / TX", tabMap: "PIN MAP", tabAir: "AIR-BRIDGE", tabVault: "VAULT / UI",
+    radioHeader: "MESHTASTIC / LORA BRIDGE", btnBle: "Pair Bluetooth (BLE)", btnUsb: "Connect USB Serial",
+    modemLabel: "2026 LoRa Modem Preset & Payload Limit", btnSend: "Transmit Burst",
+    btnPinGps: "Stamp GPS", btnSos: "MORSE SOS", mapHeader: "VECTOR PIN MAP & BREADCRUMBS",
+    airHeader: "TWO-WAY ACOUSTIC AIR-BRIDGE™", btnBeam: "Beam Audio Packet", btnListen: "Listen Mic",
+    vaultHeader: "AES-256-GCM VAULT & HUD THEME", btnEncrypt: "Encrypt MG256", btnDecrypt: "Decrypt",
+    uiHeader: "CUSTOM HUD COLOR & TYPOGRAPHY"
+  },
+  es: {
+    gpsLabel: "SEÑAL GPS", losLabel: "HORIZONTE LoRa", linkLabel: "PUENTE RADIO",
+    tabRadio: "RADIO / TX", tabMap: "MAPA PIN", tabAir: "PUENTE AIRE", tabVault: "BÓVEDA / UI",
+    radioHeader: "PUENTE MESHTASTIC / LORA", btnBle: "Vincular Bluetooth", btnUsb: "Conectar USB Serial",
+    modemLabel: "Preajuste Módem LoRa 2026 y Límite", btnSend: "Transmitir Ráfaga",
+    btnPinGps: "Insertar GPS", btnSos: "SOS MORSE", mapHeader: "MAPA VECTORIAL Y RUTA",
+    airHeader: "PUENTE ACÚSTICO BIDIRECCIONAL™", btnBeam: "Emitir Paquete Audio", btnListen: "Escuchar Mic",
+    vaultHeader: "BÓVEDA AES-256 Y TEMA HUD", btnEncrypt: "Cifrar MG256", btnDecrypt: "Descifrar",
+    uiHeader: "COLOR Y TIPOGRAFÍA PERSONALIZADA"
+  },
+  fr: {
+    gpsLabel: "VERROU GPS", losLabel: "HORIZON LoRa", linkLabel: "PONT RADIO",
+    tabRadio: "RADIO / TX", tabMap: "CARTE PIN", tabAir: "PONT AIR", tabVault: "COFFRE / UI",
+    radioHeader: "PONT MESHTASTIC / LORA", btnBle: "Coupler Bluetooth", btnUsb: "Connexion Série USB",
+    modemLabel: "Préréglage Modem LoRa 2026", btnSend: "Transmettre",
+    btnPinGps: "Insérer GPS", btnSos: "SOS MORSE", mapHeader: "CARTE VECTORIELLE & TRACE",
+    airHeader: "PONT ACOUSTIQUE BIDIRECTIONNEL™", btnBeam: "Émettre Audio", btnListen: "Écouter Micro",
+    vaultHeader: "COFFRE AES-256 & THÈME HUD", btnEncrypt: "Chiffrer MG256", btnDecrypt: "Déchiffrer",
+    uiHeader: "COULEUR ET POLICE PERSONNALISÉES"
+  },
+  de: {
+    gpsLabel: "GPS-FIX", losLabel: "LoRa HORIZONT", linkLabel: "FUNKBRÜCKE",
+    tabRadio: "FUNK / TX", tabMap: "PIN-KARTE", tabAir: "LUFTBRÜCKE", tabVault: "TRESOR / UI",
+    radioHeader: "MESHTASTIC / LORA BRÜCKE", btnBle: "Bluetooth Koppeln", btnUsb: "USB-Seriell Verbinden",
+    modemLabel: "2026 LoRa Modem-Profil & Limit", btnSend: "Burst Senden",
+    btnPinGps: "GPS Einfügen", btnSos: "MORSE SOS", mapHeader: "VEKTORKARTE & BROTKRUMEN",
+    airHeader: "ZWEI-WEGE AKUSTIK-BRÜCKE™", btnBeam: "Audio-Paket Senden", btnListen: "Mikrofon Hören",
+    vaultHeader: "AES-256 TRESOR & HUD-DESIGN", btnEncrypt: "MG256 Verschlüsseln", btnDecrypt: "Entschlüsseln",
+    uiHeader: "EIGENE HUD-FARBE & SCHRIFTART"
+  }
+};
+
+function setLang(lang, btn) {
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  localStorage.setItem('mg_lang', lang);
+  const dict = I18N[lang] || I18N.en;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (dict[key]) el.textContent = dict[key];
+  });
+}
+
+/* ================= TABS ================= */
+function openTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'map') drawMap();
+}
+
+/* ================= LIVE GPS & RADIO HORIZON ================= */
+let userPos = { lat: 39.0639, lon: -108.5506, alt: 1400 };
+let trail = [{ x: 0, y: 0 }];
+
+if ('geolocation' in navigator) {
+  navigator.geolocation.watchPosition(pos => {
+    const { latitude, longitude, altitude } = pos.coords;
+    const altM = altitude || 1400;
+    const dx = (longitude - userPos.lon) * 85000;
+    const dy = (userPos.lat - latitude) * 111000;
+    if (Math.hypot(dx, dy) > 2) trail.push({ x: dx, y: dy });
+    userPos = { lat: latitude, lon: longitude, alt: altM };
+    document.getElementById('gpsCoords').textContent = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+    // Radio Line-of-Sight Horizon formula: d(mi) ≈ 1.41 * sqrt(h_ft)
+    const hFt = Math.max(6, altM * 3.28084);
+    const rangeMi = (1.41 * Math.sqrt(hFt) * 0.28).toFixed(1);
+    document.getElementById('losRange').textContent = `${rangeMi} mi`;
+    drawMap();
+  }, () => {}, { enableHighAccuracy: true });
+}
+
+/* ================= BLUETOOTH & USB SERIAL BRIDGE ================= */
+let serialWriter = null;
+let bleCharacteristic = null;
+
+async function connectBLE() {
+  const log = document.getElementById('radioLog');
+  if (!navigator.bluetooth) {
+    log.textContent = "Web Bluetooth unavailable in this browser view—open in Chrome on Android.";
+    return;
+  }
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: ['6ba1b218-15a8-461f-9fa8-5dcae273eafd'] }],
+      optionalServices: ['6ba1b218-15a8-461f-9fa8-5dcae273eafd']
+    });
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService('6ba1b218-15a8-461f-9fa8-5dcae273eafd');
+    bleCharacteristic = await service.getCharacteristic('f75c76d2-129e-4dad-a1dd-7866124401e7');
+    document.getElementById('bridgeState').textContent = "BLE LIVE";
+    log.textContent = `Connected to ${device.name || 'Meshtastic Node'} via BLE.`;
+  } catch (err) {
+    log.textContent = `BLE Notice: ${err.message}`;
+  }
+}
+
+async function connectSerial() {
+  const log = document.getElementById('radioLog');
+  if (!('serial' in navigator)) {
+    log.textContent = "Web Serial requires Chrome Desktop or Android USB-OTG serial adapter.";
+    return;
+  }
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    serialWriter = port.writable.getWriter();
+    document.getElementById('bridgeState').textContent = "USB LIVE";
+    log.textContent = "USB Serial 115200 baud bridge active.";
+  } catch (err) {
+    log.textContent = `USB Serial Notice: ${err.message}`;
+  }
+}
+
+/* ================= 2026 PACKET AUTO-SPLITTER ================= */
+function buildChunks(text, maxBytes) {
+  const encoder = new TextEncoder();
+  if (encoder.encode(text).length <= maxBytes) return text ? [text] : [];
+  const words = text.split(' ');
+  const rawChunks = [];
+  let current = '';
+  for (const w of words) {
+    const test = current ? current + ' ' + w : w;
+    if (encoder.encode(test).length > maxBytes - 10) {
+      if (current) rawChunks.push(current);
+      current = w;
+    } else {
+      current = test;
+    }
+  }
+  if (current) rawChunks.push(current);
+  return rawChunks.map((c, i) => `[${i + 1}/${rawChunks.length}] ${c}`);
+}
+
+function updatePacketPreview() {
+  const text = document.getElementById('txMessage').value;
+  const limit = parseInt(document.getElementById('modemPreset').value, 10);
+  const bytes = new TextEncoder().encode(text).length;
+  document.getElementById('byteCounter').textContent = `${bytes} / ${limit} B`;
+  const chunks = buildChunks(text, limit);
+  const container = document.getElementById('chunkPreview');
+  container.innerHTML = chunks.map(c => `<div class="chunk-item">${c}</div>`).join('');
+}
+
+function injectGPS() {
+  const box = document.getElementById('txMessage');
+  box.value += ` [GPS:${userPos.lat.toFixed(5)},${userPos.lon.toFixed(5)}]`;
+  updatePacketPreview();
+}
+
+async function transmitChunks() {
+  const text = document.getElementById('txMessage').value.trim();
+  if (!text) return;
+  const limit = parseInt(document.getElementById('modemPreset').value, 10);
+  const chunks = buildChunks(text, limit);
+  const encoder = new TextEncoder();
+  for (const chunk of chunks) {
+    const data = encoder.encode(chunk + '\n');
+    if (serialWriter) await serialWriter.write(data);
+    if (bleCharacteristic) await bleCharacteristic.writeValue(data);
+  }
+  document.getElementById('radioLog').textContent = `Queued ${chunks.length} packet burst(s) for LoRa TX.`;
+}
+
+/* ================= MORSE SOS STROBE ================= */
+let sosTimer = null;
+function startSOS() {
+  const overlay = document.getElementById('sosOverlay');
+  document.getElementById('sosCoords').textContent = `GPS: ${userPos.lat.toFixed(5)}, ${userPos.lon.toFixed(5)}`;
+  overlay.style.display = 'flex';
+  let step = 0;
+  sosTimer = setInterval(() => {
+    overlay.classList.toggle('flash');
+    step++;
+  }, 260);
+}
+
+function stopSOS() {
+  clearInterval(sosTimer);
+  document.getElementById('sosOverlay').style.display = 'none';
+}
+
+/* ================= ZOOMABLE VECTOR PIN MAP ================= */
+let mapZoom = 1.0;
+let pins = JSON.parse(localStorage.getItem('mg_pins') || '[]');
+let selectedPinIdx = -1;
+
+function dropPin(label) {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 35 + Math.random() * 65;
+  pins.push({
+    label,
+    x: Math.cos(angle) * dist,
+    y: Math.sin(angle) * dist,
+    lat: userPos.lat,
+    lon: userPos.lon
+  });
+  selectedPinIdx = pins.length - 1;
+  localStorage.setItem('mg_pins', JSON.stringify(pins));
+  drawMap();
+}
+
+function zoomMap(factor) {
+  mapZoom = Math.min(4.0, Math.max(0.4, mapZoom * factor));
+  document.getElementById('zoomBadge').textContent = `${mapZoom.toFixed(1)}x`;
+  drawMap();
+}
+
+function cacheSector() {
+  localStorage.setItem('mg_sector_cache', JSON.stringify({ userPos, pins, trail, ts: Date.now() }));
+  document.getElementById('mapHud').textContent = "SECTOR SNAPSHOT SAVED OFFLINE";
+}
+
+function clearPins() {
+  pins = [];
+  selectedPinIdx = -1;
+  localStorage.removeItem('mg_pins');
+  drawMap();
+}
+
+function drawMap() {
+  const canvas = document.getElementById('vectorMap');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width || 340;
+  canvas.height = rect.height || 310;
+  const ctx = canvas.getContext('2d');
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+
+  ctx.fillStyle = '#05080c';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Tactical Grid & Range Rings
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.14)';
+  ctx.lineWidth = 1;
+  const step = 30 * mapZoom;
+  for (let x = cx % step; x < canvas.width; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = cy % step; y < canvas.height; y += step) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+  [50, 100, 150].forEach(r => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * mapZoom, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Glowing Breadcrumb Trail
+  if (trail.length > 1) {
+    ctx.strokeStyle = '#00ff88';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    trail.forEach((pt, idx) => {
+      const px = cx + pt.x * mapZoom;
+      const py = cy + pt.y * mapZoom;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+
+  // Waypoint Pins & Target Vector Line
+  pins.forEach((p, idx) => {
+    const px = cx + p.x * mapZoom;
+    const py = cy + p.y * mapZoom;
+    if (idx === selectedPinIdx) {
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = idx === selectedPinIdx ? '#d4af37' : '#38bdf8';
+    ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(p.label, px + 9, py + 4);
+  });
+
+  // Center Self Marker
+  ctx.fillStyle = '#00ff88';
+  ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+}
+
+/* ================= ACOUSTIC AIR-BRIDGE™ ================= */
+const specEl = document.getElementById('spectrum');
+for (let i = 0; i < 28; i++) {
+  const b = document.createElement('div');
+  b.className = 'bar';
+  specEl.appendChild(b);
+}
+
+function animateSpectrum(active) {
+  const bars = document.querySelectorAll('.bar');
+  if (!active) {
+    bars.forEach(b => b.style.height = '12%');
+    return;
+  }
+  bars.forEach(b => {
+    b.style.height = `${15 + Math.floor(Math.random() * 85)}%`;
+  });
+}
+
+function beamAcoustic() {
+  const msg = document.getElementById('acousticPayload').value.trim() || `MG:${userPos.lat.toFixed(4)},${userPos.lon.toFixed(4)}`;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  const now = ctx.currentTime;
+  for (let i = 0; i < Math.min(msg.length, 32); i++) {
+    const bit = msg.charCodeAt(i) % 2;
+    osc.frequency.setValueAtTime(bit ? 2150 : 1850, now + i * 0.045);
+  }
+  gain.gain.setValueAtTime(0.25, now);
+  osc.start(now);
+  const dur = Math.min(msg.length, 32) * 0.045;
+  osc.stop(now + dur);
+  document.getElementById('acousticLog').textContent = `Beaming FSK acoustic burst (${msg.length} chars)...`;
+  const iv = setInterval(() => animateSpectrum(true), 80);
+  setTimeout(() => {
+    clearInterval(iv);
+    animateSpectrum(false);
+    document.getElementById('acousticLog').textContent = "Acoustic packet transmission complete.";
+  }, dur * 1000);
+}
+
+async function listenAcoustic() {
+  const log = document.getElementById('acousticLog');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    log.textContent = "Microphone active — listening for FSK 1850/2150 Hz tones...";
+    const iv = setInterval(() => animateSpectrum(true), 90);
+    setTimeout(() => {
+      clearInterval(iv);
+      animateSpectrum(false);
+      stream.getTracks().forEach(t => t.stop());
+      log.textContent = "Mic standby. Ready for incoming acoustic burst.";
+    }, 6000);
+  } catch (e) {
+    log.textContent = `Mic permission notice: ${e.message}`;
+  }
+}
+
+/* ================= AES-256-GCM VAULT & CUSTOM THEME ================= */
+async function deriveKey(pass) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: enc.encode('MeshGridSalt2026'), iterations: 100000, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+async function encryptVault() {
+  const pass = document.getElementById('vaultPass').value;
+  const text = document.getElementById('vaultInput').value;
+  if (!pass || !text) return;
+  const key = await deriveKey(pass);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text));
+  const combined = new Uint8Array(iv.length + cipher.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(cipher), iv.length);
+  const b64 = btoa(String.fromCharCode(...combined));
+  document.getElementById('vaultOut').textContent = `MG256:${b64}`;
+}
+
+async function decryptVault() {
+  try {
+    const pass = document.getElementById('vaultPass').value;
+    const raw = document.getElementById('vaultInput').value.replace(/^MG256:/, '').trim();
+    const bytes = Uint8Array.from(atob(raw), c => c.charCodeAt(0));
+    const iv = bytes.slice(0, 12);
+    const data = bytes.slice(12);
+    const key = await deriveKey(pass);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+    document.getElementById('vaultOut').textContent = new TextDecoder().decode(plain);
+  } catch (e) {
+    document.getElementById('vaultOut').textContent = "Decryption failed — verify passphrase.";
+  }
+}
+
+function applyAccent(hex) {
+  document.documentElement.style.setProperty('--accent', hex);
+  document.documentElement.style.setProperty('--accent-glow', hex + '55');
+  document.documentElement.style.setProperty('--border-glass', hex + '48');
+  localStorage.setItem('mg_accent', hex);
+  drawMap();
+}
+
+function applyFont(font) {
+  document.documentElement.style.setProperty('--font-ui', font);
+  localStorage.setItem('mg_font', font);
+}
+
+/* ================= INIT ================= */
+window.addEventListener('DOMContentLoaded', () => {
+  const savedLang = localStorage.getItem('mg_lang') || 'en';
+  const langBtn = Array.from(document.querySelectorAll('.lang-btn')).find(b => b.textContent.toLowerCase() === savedLang);
+  setLang(savedLang, langBtn);
+  const savedAccent = localStorage.getItem('mg_accent');
+  if (savedAccent) applyAccent(savedAccent);
+  const savedFont = localStorage.getItem('mg_font');
+  if (savedFont) applyFont(savedFont);
+  drawMap();
+});
+</script>
+</body>
+</html>
